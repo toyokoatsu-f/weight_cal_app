@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>製缶・鋼材重量＆表面積計算アプリ</title>
+    <style>
+        :root {
+            --primary-color: #1976d2;
+            --secondary-color: #2e7d32; /* 表面積用カラー */
+            --bg-color: #f5f5f5;
+            --border-color: #ddd;
+            --text-color: #333;
+        }
+        body {
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        /* ヘッダー & タブ */
+        header {
+            background: #fff;
+            padding: 10px 20px 0 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        h1 { margin: 0; font-size: 1.2rem; color: #444; }
+        
+        /* マニュアルリンク */
+        .manual-link {
+            text-decoration: none;
+            color: var(--primary-color);
+            font-weight: bold;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            padding: 5px 10px;
+            border: 1px solid var(--primary-color);
+            border-radius: 4px;
+            transition: 0.2s;
+        }
+        .manual-link:hover { background: #e3f2fd; }
+
+        .tabs { display: flex; gap: 5px; }
+        .tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            background: #e0e0e0;
+            border-radius: 5px 5px 0 0;
+            font-weight: bold;
+            color: #666;
+            transition: 0.3s;
+        }
+        .tab.active {
+            background: var(--primary-color);
+            color: #fff;
+        }
+        .tab-area-btn.active {
+            background: var(--secondary-color) !important;
+        }
+
+        /* メインコンテンツ */
+        main { padding: 20px; max-width: 1250px; margin: 0 auto; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* コントロールパネル */
+        .controls { margin-bottom: 15px; display: flex; gap: 10px; flex-wrap: wrap; }
+        button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        .btn-add { background: var(--primary-color); color: white; }
+        .btn-area-add { background: var(--secondary-color); color: white; }
+        .btn-note { background: #5bc0de; color: white; }
+        .btn-sub { background: #5cb85c; color: white; }
+        .btn-action { background: #607d8b; color: white; }
+        .btn-del { background: #d9534f; color: white; padding: 4px 8px; font-size: 12px; }
+        button:hover { opacity: 0.9; }
+
+        /* テーブル */
+        .calc-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #fff;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .calc-table th, .calc-table td {
+            border: 1px solid var(--border-color);
+            padding: 8px;
+            vertical-align: middle;
+        }
+        .calc-table th { background: #eee; text-align: center; font-size: 0.9rem; }
+        
+        /* 入力フォーム */
+        select, input[type="text"], input[type="number"] {
+            padding: 6px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        input[type="number"] { text-align: right; }
+        
+        /* SVG表示エリア */
+        .svg-container {
+            width: 130px;
+            height: 90px;
+            background: #fff;
+            border: 1px dashed #ccc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 10px;
+        }
+        .svg-container svg { width: 100%; height: 100%; }
+        .shape-row-content { display: flex; align-items: center; }
+        .inputs-container { display: flex; gap: 5px; flex-wrap: wrap; flex: 1; }
+        .input-group { display: flex; flex-direction: column; width: 70px; }
+        .input-group label { font-size: 0.7rem; color: #666; margin-bottom: 2px; }
+        
+        /* ラジオボタンエリア */
+        .radio-group { font-size: 0.75rem; display: flex; flex-direction: column; justify-content: center; margin-right: 5px; min-width: 90px; }
+        .radio-group label { cursor: pointer; display: flex; align-items: center; margin-bottom: 2px;}
+        .radio-group input { width: auto; margin-right: 4px; }
+
+        /* 行スタイル */
+        .row-note td { background: #fffde7; }
+        .row-subtotal td { background: #e8f5e9; font-weight: bold; text-align: right; }
+        .total-display {
+            margin-top: 20px;
+            text-align: right;
+            font-size: 1.5rem;
+            font-weight: bold;
+            background: #fff;
+            padding: 15px;
+            border-radius: 4px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        /* フッター */
+        footer {
+            margin-top: 30px;
+            padding: 20px;
+            background: #fff;
+            border-top: 1px solid #ddd;
+            display: flex;
+            justify-content: flex-end;
+            gap: 15px;
+        }
+
+        /* マニュアルモーダル */
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); backdrop-filter: blur(2px); }
+        .modal-content { background-color: #fff; margin: 5vh auto; padding: 30px; border: 1px solid #888; width: 80%; max-width: 800px; max-height: 85vh; overflow-y: auto; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); position: relative; }
+        .close-btn { position: absolute; right: 20px; top: 15px; color: #aaa; font-size: 28px; font-weight: bold; cursor: pointer; }
+        .close-btn:hover { color: #000; }
+        .manual-section { margin-bottom: 25px; border-bottom: 1px solid #eee; padding-bottom: 15px; }
+        .manual-section h3 { color: var(--primary-color); border-left: 4px solid var(--primary-color); padding-left: 10px; }
+        .manual-section h4 { margin: 10px 0 5px; color: #555; }
+        .key-point { background: #fff3cd; padding: 2px 5px; border-radius: 3px; font-weight: bold; }
+
+        /* 印刷設定 */
+        @media print {
+            body { background: #fff; font-size: 11px; }
+            header, .controls, footer, .no-print, .manual-link, .modal { display: none !important; }
+            main { padding: 0; margin: 0; max-width: none; }
+            .tab-content { display: none; }
+            .tab-content.active { display: block; }
+            .calc-table th { background: #ddd !important; -webkit-print-color-adjust: exact; }
+            .svg-container { border: none; }
+            input, select { border: none; background: transparent; padding: 0; width: auto; appearance: none; -moz-appearance: none; -webkit-appearance: none;}
+            input[type="number"]::-webkit-inner-spin-button { display: none; }
+            .btn-del { display: none; }
+            tr { page-break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="header-top">
+        <h1>🛠️ 製缶・鋼材 計算アプリ</h1>
+        <a class="manual-link no-print" onclick="openManual()">❓ 使用マニュアル</a>
+    </div>
+    <div class="tabs">
+        <div class="tab active" onclick="switchTab('tab-custom')">重量: 自由計算</div>
+        <div class="tab" onclick="switchTab('tab-standard')">重量: 規格鋼材</div>
+        <div class="tab tab-area-btn" onclick="switchTab('tab-area')">表面積 (塗装/保温)</div>
+    </div>
+</header>
+
+<main>
+    <div id="tab-custom" class="tab-content active">
+        <div class="controls">
+            <button class="btn-add" onclick="addCustomRow('calc')">＋ 重量計算行</button>
+            <button class="btn-note" onclick="addCustomRow('note')">＋ メモ行</button>
+            <button class="btn-sub" onclick="addCustomRow('subtotal')">＋ 小計行</button>
+        </div>
+        <table class="calc-table" id="table-custom">
+            <thead>
+                <tr>
+                    <th style="width:40px" class="no-print">削除</th>
+                    <th style="width:130px">材質</th>
+                    <th style="width:130px">形状</th>
+                    <th>詳細 / 寸法 (mm)</th>
+                    <th style="width:60px">数量</th>
+                    <th style="width:90px">重量(kg)</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+        <div class="total-display">総重量: <span id="grand-total-custom">0.00</span> kg</div>
+    </div>
+
+    <div id="tab-standard" class="tab-content">
+        <div class="controls">
+            <button class="btn-add" onclick="addStandardRow()">＋ 規格材を追加</button>
+        </div>
+        <table class="calc-table" id="table-standard">
+            <thead>
+                <tr>
+                    <th style="width:40px" class="no-print">削除</th>
+                    <th style="width:120px">材質</th>
+                    <th style="width:140px">種類</th>
+                    <th>規格サイズ / 寸法</th>
+                    <th style="width:80px">単重</th>
+                    <th style="width:80px">長さ/枚数</th>
+                    <th style="width:90px">重量(kg)</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+        <div class="total-display">総重量: <span id="grand-total-standard">0.00</span> kg</div>
+    </div>
+
+    <div id="tab-area" class="tab-content">
+        <div class="controls">
+            <button class="btn-area-add" onclick="addAreaRow()">＋ 表面積行を追加</button>
+            <button class="btn-note" onclick="addAreaNoteRow()">＋ メモ行</button>
+        </div>
+        <p style="font-size:0.9rem; color:#666; margin:5px 0;">※寸法はmm入力、結果は㎡で表示されます。</p>
+        <table class="calc-table" id="table-area">
+            <thead>
+                <tr>
+                    <th style="width:40px" class="no-print">削除</th>
+                    <th style="width:140px">形状</th>
+                    <th style="width:110px">計算面</th>
+                    <th>詳細 / 寸法 (mm)</th>
+                    <th style="width:60px">数量</th>
+                    <th style="width:100px">表面積(㎡)</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+        <div class="total-display" style="border-left: 5px solid var(--secondary-color);">総表面積: <span id="grand-total-area">0.00</span> ㎡</div>
+    </div>
+</main>
+
+<footer>
+    <input type="file" id="file-input" style="display:none" onchange="loadFromFile(this)">
+    <button class="btn-action" onclick="saveToJSON()">💾 保存 (JSON)</button>
+    <button class="btn-action" onclick="document.getElementById('file-input').click()">📂 読込</button>
+    <button class="btn-action" onclick="window.print()">🖨️ 印刷</button>
+</footer>
+
+<div id="manual-modal" class="modal" onclick="closeManualOnOut(event)">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeManual()">&times;</span>
+        <h2 style="border-bottom:2px solid #555; padding-bottom:10px;">📖 使用マニュアル</h2>
+        <div class="manual-section">
+            <h3>1. アプリの基本操作</h3>
+            <p>このアプリは「重量計算（自由/規格）」と「表面積計算」をタブで切り替えて行います。</p>
+        </div>
+        <div class="manual-section">
+            <h3>2. 規格鋼材について</h3>
+            <p>材料を選択すると、その材料に適した規格サイズのみが表示されます。</p>
+            <ul>
+                <li><strong>SS400:</strong> 3x6/4x8定尺、厚板、H鋼、チャンネル等。</li>
+                <li><strong>SUS304:</strong> 1x2/4x8定尺、t1.0などの薄板、アングル、配管。</li>
+                <li><strong>SUS316:</strong> 耐食用途向け。t3.0以上の板材や配管規格を中心としています。</li>
+            </ul>
+        </div>
+        <div style="text-align:center;">
+            <button class="btn-action" onclick="closeManual()">閉じる</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- マニュアル用スクリプト ---
+    function openManual() { document.getElementById('manual-modal').style.display = 'block'; }
+    function closeManual() { document.getElementById('manual-modal').style.display = 'none'; }
+    function closeManualOnOut(e) { if (e.target === document.getElementById('manual-modal')) closeManual(); }
+
+    // --- データ定義 ---
+
+    // 自由計算用 材質リスト
+    const MATERIALS = {
+        "SUS316": 7.98, "SUS304": 7.93, "SS400": 7.85,
+        "Hastelloy C279": 8.64, "Hastelloy C22": 8.69, "Hastelloy X": 8.22, "Hastelloy B2": 9.22,
+        "Inconel 625": 8.44, "Inconel 800H": 7.94,
+        "Titanium 340": 4.51, "Al 1050": 2.70, "Other": 0
+    };
+
+    // 規格材タブ用 材質リスト (3種限定)
+    const STD_MATERIALS = ["SUS316", "SUS304", "SS400"];
+
+    // 重量計算用形状定義
+    const SHAPES = {
+        "RoundBar": { label: "丸棒", inputs: ["D:直径", "L:長さ"] },
+        "Cube":     { label: "立方体/板", inputs: ["W:幅", "L:長さ", "T:厚み"] },
+        "Cylinder": { label: "筒/パイプ", inputs: ["OD:外径", "L:長さ"], special: "CylinderOpt" },
+        "Head21":   { label: "鏡板 (2:1半楕円)", inputs: ["OD:外径", "t:肉厚", "Sf:直縁"] },
+        "CapStd":   { label: "キャップ (JIS規格)", inputs: [], special: "CapSelect" },
+        "Flange":   { label: "フランジ(寸法入力)", inputs: ["OD:外径", "ID:内径", "t:厚み"] },
+        "FlangeStd":{ label: "穴あきフランジ(JIS)", inputs: [], special: "FlangeSelect" },
+        "Cone":     { label: "円ホッパー", inputs: ["OD:上径", "bD:下径", "H:高さ", "t:厚み"] },
+        "Hex":      { label: "六角(棒)", inputs: ["B:対辺", "L:長さ"] },
+        "HoleyHex": { label: "穴あき六角(棒)", inputs: ["B:対辺", "L:長さ", "ID:中穴"] }
+    };
+
+    // 表面積用形状定義
+    const AREA_SHAPES = {
+        "Cylinder":   { label: "筒/パイプ", inputs: ["OD:外径", "L:長さ", "t:厚み"] },
+        "Cone":       { label: "円ホッパー", inputs: ["OD:上径", "bD:下径", "H:高さ", "t:厚み"] },
+        "Disc":       { label: "円板 (板)", inputs: ["D:直径", "t:厚み"] },
+        "Hemisphere": { label: "半球", inputs: ["OD:直径", "t:厚み"] },
+        "Head21":     { label: "2:1半楕円鏡板", inputs: ["OD:外径", "t:厚み", "Sf:直縁"] }
+    };
+
+    // JISキャップ規格データ
+    const CAP_DIMS = {
+        "15A": { D: 21.7, E: 25.4 }, "20A": { D: 27.2, E: 25.4 }, "25A": { D: 34.0, E: 38.1 },
+        "32A": { D: 42.7, E: 38.1 }, "40A": { D: 48.6, E: 38.1 }, "50A": { D: 60.5, E: 38.1 },
+        "65A": { D: 76.3, E: 38.1 }, "80A": { D: 89.1, E: 50.8 }, "90A": { D: 101.6, E: 63.5 },
+        "100A": { D: 114.3, E: 63.5 }, "125A": { D: 139.8, E: 76.2 }, "150A": { D: 165.2, E: 88.9 },
+        "200A": { D: 216.3, E: 101.6 }, "250A": { D: 267.4, E: 127.0 }, "300A": { D: 318.5, E: 152.4 }
+    };
+    const CAP_THICKNESS = {
+        "15A": { "Sch10S": 2.1, "Sch40": 2.8, "Sch80": 3.7 },
+        "20A": { "Sch10S": 2.1, "Sch40": 2.9, "Sch80": 3.9 },
+        "25A": { "Sch10S": 2.8, "Sch40": 3.4, "Sch80": 4.5 },
+        "32A": { "Sch10S": 2.8, "Sch40": 3.6, "Sch80": 4.9 },
+        "40A": { "Sch10S": 2.8, "Sch40": 3.7, "Sch80": 5.1 },
+        "50A": { "Sch10S": 2.8, "Sch40": 3.9, "Sch80": 5.5 },
+        "65A": { "Sch10S": 3.0, "Sch40": 5.2, "Sch80": 7.0 },
+        "80A": { "Sch10S": 3.0, "Sch40": 5.5, "Sch80": 7.6 },
+        "100A":{ "Sch10S": 3.0, "Sch40": 6.0, "Sch80": 8.6 },
+        "125A":{ "Sch10S": 3.4, "Sch40": 6.6, "Sch80": 9.5 },
+        "150A":{ "Sch10S": 3.4, "Sch40": 7.1, "Sch80": 11.0 },
+        "200A":{ "Sch10S": 4.0, "Sch40": 8.2, "Sch80": 12.7 },
+        "250A":{ "Sch10S": 4.0, "Sch40": 9.3, "Sch80": 15.1 },
+        "300A":{ "Sch10S": 4.5, "Sch40": 10.3, "Sch80": 17.4 }
+    };
+
+    // JISフランジ重量データ (概算参考値 kg/枚 - JIS B 2220 10K基準, 鉄ベース)
+    const JIS_FLANGE_W = {
+        "15A": { "10K SOP": 0.53, "10K Blind": 0.61 },
+        "20A": { "10K SOP": 0.73, "10K Blind": 0.82 },
+        "25A": { "10K SOP": 1.05, "10K Blind": 1.25 },
+        "32A": { "10K SOP": 1.63, "10K Blind": 1.76 },
+        "40A": { "10K SOP": 1.74, "10K Blind": 2.02 },
+        "50A": { "10K SOP": 1.83, "10K Blind": 2.56 },
+        "65A": { "10K SOP": 2.52, "10K Blind": 3.86 },
+        "80A": { "10K SOP": 2.65, "10K Blind": 4.67 },
+        "90A": { "10K SOP": 2.90, "10K Blind": 5.00 }, 
+        "100A":{ "10K SOP": 3.29, "10K Blind": 6.51 },
+        "125A":{ "10K SOP": 4.88, "10K Blind": 9.77 },
+        "150A":{ "10K SOP": 6.70, "10K Blind": 14.1 },
+        "200A":{ "10K SOP": 8.64, "10K Blind": 23.0 },
+        "250A":{ "10K SOP": 13.0, "10K Blind": 37.7 },
+        "300A":{ "10K SOP": 15.4, "10K Blind": 50.8 }
+    };
+
+    // --- 規格鋼材データベース (材料別) ---
+    // ここで材料ごとの「形状」と「サイズ(単重)」を定義します
+    // ※単重は材質の密度に基づいた計算値またはカタログ値を想定
+    
+    // 定尺サイズ(mm): 3x6=914x1829, 4x8=1219x2438, 1x2=1000x2000
+    // SUS比重: 304=7.93, 316=7.98, SS=7.85
+    
+    const STD_DB = {
+        "SS400": {
+            "Plate": { label:"板材(定尺)", unit:"kg/枚", sizes: {
+                "3x6 (1.6t)": 20.6, "3x6 (2.3t)": 29.7, "3x6 (3.2t)": 41.3, "3x6 (4.5t)": 58.1, "3x6 (6.0t)": 77.4,
+                "4x8 (3.2t)": 73.4, "4x8 (4.5t)": 103.2, "4x8 (6.0t)": 137.6, "4x8 (9.0t)": 206.4
+            }},
+            "Angle": { label:"アングル", unit:"kg/m", sizes: {
+                "30x30x3": 1.36, "40x40x3": 1.83, "40x40x5": 2.95, "50x50x4": 3.06, "50x50x6": 4.43, "65x65x6": 5.91, "75x75x6": 6.85
+            }},
+            "Channel": { label:"チャンネル", unit:"kg/m", sizes: {
+                "75x40x5": 6.92, "100x50x5": 9.36, "125x65x6": 13.4
+            }},
+            "HBeam": { label:"H鋼", unit:"kg/m", sizes: {
+                "100x100": 17.2, "125x125": 23.8, "150x150": 31.5, "200x100": 21.3, "250x125": 29.6
+            }},
+            "RoundBar": { label:"丸棒", unit:"kg/m", sizes: {
+                "φ9": 0.499, "φ13": 1.04, "φ16": 1.58, "φ19": 2.23, "φ22": 2.98, "φ25": 3.85
+            }}
+        },
+        "SUS304": {
+            "Plate": { label:"板材(定尺)", unit:"kg/枚", sizes: {
+                "1x2m (1.0t)": 15.9, "1x2m (1.2t)": 19.0, "1x2m (1.5t)": 23.8, "1x2m (2.0t)": 31.7, "1x2m (3.0t)": 47.6, "1x2m (4.0t)": 63.4,
+                "4x8 (3.0t)": 70.8, "4x8 (4.0t)": 94.3, "4x8 (5.0t)": 118.0, "4x8 (6.0t)": 141.5
+            }},
+            "Angle": { label:"アングル", unit:"kg/m", sizes: {
+                "30x30x3": 1.37, "40x40x3": 1.85, "50x50x4": 3.09, "50x50x6": 4.47
+            }},
+            "PipeSch10": { label:"配管(Sch10S)", unit:"kg/m", sizes: {
+                "25A": 2.14, "32A": 2.76, "40A": 3.12, "50A": 4.03, "65A": 5.48, "80A": 6.55, "100A": 8.42
+            }},
+            "PipeSch40": { label:"配管(Sch40)", unit:"kg/m", sizes: {
+                "25A": 2.65, "32A": 3.51, "40A": 4.05, "50A": 5.61, "65A": 8.97, "80A": 11.5, "100A": 16.3
+            }},
+            "RoundBar": { label:"丸棒", unit:"kg/m", sizes: {
+                "φ10": 0.62, "φ12": 0.90, "φ16": 1.59, "φ20": 2.49, "φ25": 3.89
+            }}
+        },
+        "SUS316": {
+            "Plate": { label:"板材(定尺)", unit:"kg/枚", sizes: {
+                "1x2m (2.0t)": 31.9, "1x2m (3.0t)": 47.9, "1x2m (4.0t)": 63.8, "1x2m (5.0t)": 79.8, "1x2m (6.0t)": 95.8,
+                "4x8 (3.0t)": 71.2, "4x8 (4.0t)": 94.9, "4x8 (5.0t)": 118.7, "4x8 (6.0t)": 142.4
+            }},
+            "Angle": { label:"アングル", unit:"kg/m", sizes: {
+                "40x40x3": 1.86, "50x50x4": 3.11, "50x50x6": 4.50
+            }},
+            "PipeSch10": { label:"配管(Sch10S)", unit:"kg/m", sizes: {
+                "25A": 2.15, "32A": 2.77, "40A": 3.14, "50A": 4.06, "65A": 5.52, "80A": 6.59, "100A": 8.48
+            }},
+            "PipeSch40": { label:"配管(Sch40)", unit:"kg/m", sizes: {
+                "25A": 2.67, "32A": 3.53, "40A": 4.07, "50A": 5.65, "65A": 9.03, "80A": 11.6, "100A": 16.4
+            }},
+            "RoundBar": { label:"丸棒", unit:"kg/m", sizes: {
+                "φ16": 1.60, "φ20": 2.51, "φ25": 3.91, "φ30": 5.64
+            }}
+        }
+    };
+
+    // --- 共通処理 ---
+
+    function switchTab(tabId) {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelector('.tab-area-btn').classList.remove('active'); 
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        if(tabId === 'tab-area') {
+            document.querySelector('.tab-area-btn').classList.add('active');
+        } else {
+            document.querySelector(`.tab[onclick="switchTab('${tabId}')"]`).classList.add('active');
+        }
+        document.getElementById(tabId).classList.add('active');
+    }
+
+    function removeRow(btn) {
+        btn.closest('tr').remove();
+        calcTotals();
+    }
+
+    // --- タブ1: 重量・自由計算 ---
+    function addCustomRow(type, data = null) {
+        const tbody = document.querySelector('#table-custom tbody');
+        const tr = document.createElement('tr');
+
+        if (type === 'calc') {
+            tr.className = 'row-calc';
+            tr.innerHTML = `
+                <td class="no-print"><button class="btn-del" onclick="removeRow(this)">削除</button></td>
+                <td>
+                    <select class="mat-select" onchange="onMatChange(this)">
+                        ${Object.keys(MATERIALS).map(m => `<option value="${m}">${m}</option>`).join('')}
+                    </select>
+                    <input type="number" class="density-input" placeholder="密度" step="0.01" style="display:none; margin-top:5px;" oninput="calcRow(this)">
+                </td>
+                <td>
+                    <select class="shape-select" onchange="renderShapeInputs(this)">
+                        ${Object.keys(SHAPES).map(k => `<option value="${k}">${SHAPES[k].label}</option>`).join('')}
+                    </select>
+                </td>
+                <td>
+                    <div class="shape-row-content">
+                        <div class="svg-container"></div>
+                        <div class="inputs-container"></div>
+                    </div>
+                </td>
+                <td><input type="number" class="qty-input" value="1" min="0" oninput="calcRow(this)"></td>
+                <td class="weight-cell" style="text-align:right">0.00</td>
+            `;
+            renderShapeInputs(tr.querySelector('.shape-select'));
+        } else if (type === 'note') {
+            tr.className = 'row-note';
+            tr.innerHTML = `
+                <td class="no-print"><button class="btn-del" onclick="removeRow(this)">削除</button></td>
+                <td>メモ</td>
+                <td colspan="4"><input type="text" class="note-input" placeholder="備考を入力..."></td>
+            `;
+        } else if (type === 'subtotal') {
+            tr.className = 'row-subtotal';
+            tr.innerHTML = `
+                <td class="no-print"><button class="btn-del" onclick="removeRow(this)">削除</button></td>
+                <td>小計</td>
+                <td colspan="3" style="text-align:right">ここまでの小計:</td>
+                <td class="subtotal-cell">0.00</td>
+            `;
+        }
+        tbody.appendChild(tr);
+
+        if (data) {
+            restoreCustomData(tr, type, data);
+        }
+        calcTotals();
+    }
+
+    // --- タブ3: 表面積計算 ---
+    function addAreaRow(data = null) {
+        const tbody = document.querySelector('#table-area tbody');
+        const tr = document.createElement('tr');
+        const rand = Date.now() + Math.random().toString().slice(2,5);
+
+        tr.className = 'row-area-calc';
+        tr.innerHTML = `
+            <td class="no-print"><button class="btn-del" onclick="removeRow(this)">削除</button></td>
+            <td>
+                <select class="shape-select" onchange="renderAreaInputs(this)">
+                    ${Object.keys(AREA_SHAPES).map(k => `<option value="${k}">${AREA_SHAPES[k].label}</option>`).join('')}
+                </select>
+            </td>
+            <td>
+                <div class="radio-group">
+                    <label><input type="radio" name="area_mode_${rand}" value="out" checked onchange="calcAreaRow(this)"> 外面</label>
+                    <label><input type="radio" name="area_mode_${rand}" value="in" onchange="calcAreaRow(this)"> 内面</label>
+                    <label><input type="radio" name="area_mode_${rand}" value="both" onchange="calcAreaRow(this)"> 両面+端面</label>
+                </div>
+            </td>
+            <td>
+                <div class="shape-row-content">
+                    <div class="svg-container"></div>
+                    <div class="inputs-container"></div>
+                </div>
+            </td>
+            <td><input type="number" class="qty-input" value="1" min="0" oninput="calcAreaRow(this)"></td>
+            <td class="area-cell" style="text-align:right">0.00</td>
+        `;
+        tbody.appendChild(tr);
+        
+        renderAreaInputs(tr.querySelector('.shape-select'));
+        
+        if(data) {
+            tr.querySelector('.shape-select').value = data.shape;
+            renderAreaInputs(tr.querySelector('.shape-select'));
+            const inputs = tr.querySelectorAll('.input-val');
+            inputs.forEach(inp => {
+                if(data.vals && data.vals[inp.dataset.key] !== undefined) inp.value = data.vals[inp.dataset.key];
+            });
+            const radios = tr.querySelectorAll(`input[name^="area_mode_"]`);
+            radios.forEach(r => { if(r.value === data.mode) r.checked = true; });
+            tr.querySelector('.qty-input').value = data.qty;
+            calcAreaRow(tr.querySelector('.shape-select'));
+        }
+        calcTotals();
+    }
+    
+    function addAreaNoteRow(data = null) {
+         const tbody = document.querySelector('#table-area tbody');
+         const tr = document.createElement('tr');
+         tr.className = 'row-note';
+         tr.innerHTML = `
+            <td class="no-print"><button class="btn-del" onclick="removeRow(this)">削除</button></td>
+            <td colspan="2">メモ</td>
+            <td colspan="3"><input type="text" class="note-input" placeholder="備考を入力..."></td>
+        `;
+        tbody.appendChild(tr);
+        if(data) tr.querySelector('.note-input').value = data.text;
+    }
+
+
+    // --- 共通: SVG & 入力生成 ---
+
+    function renderShapeInputs(select) {
+        const tr = select.closest('tr');
+        const shapeKey = select.value;
+        const config = SHAPES[shapeKey];
+        renderGenericInputs(tr, shapeKey, config, 'calcRow');
+    }
+
+    function renderAreaInputs(select) {
+        const tr = select.closest('tr');
+        const shapeKey = select.value;
+        const config = AREA_SHAPES[shapeKey];
+        renderGenericInputs(tr, shapeKey, config, 'calcAreaRow');
+    }
+
+    function renderGenericInputs(tr, shapeKey, config, calcFunc) {
+        const svgArea = tr.querySelector('.svg-container');
+        const inputsArea = tr.querySelector('.inputs-container');
+
+        svgArea.innerHTML = getSvg(shapeKey);
+
+        let html = '';
+        if (config.special === "CapSelect") {
+            html += `<div class="input-group" style="width:120px;"><label>呼び径</label>
+                <select class="cap-size" onchange="updateCapSch(this)">
+                    <option value="">選択...</option>
+                    ${Object.keys(CAP_DIMS).map(s => `<option value="${s}">${s}</option>`).join('')}
+                </select></div>`;
+            html += `<div class="input-group" style="width:80px;"><label>Sch</label>
+                <select class="cap-sch" onchange="${calcFunc}(this)">
+                    <option value="">-</option>
+                </select></div>`;
+        } else if (config.special === "FlangeSelect") {
+             html += `<div class="input-group" style="width:120px;"><label>呼び径</label>
+                <select class="flg-size" onchange="${calcFunc}(this)">
+                    <option value="">選択...</option>
+                    ${Object.keys(JIS_FLANGE_W).map(s => `<option value="${s}">${s}</option>`).join('')}
+                </select></div>`;
+            html += `<div class="input-group" style="width:100px;"><label>規格(10K)</label>
+                <select class="flg-type" onchange="${calcFunc}(this)">
+                    <option value="10K SOP">SOP (板)</option>
+                    <option value="10K Blind">Blind (閉止)</option>
+                </select></div>`;
+        } else {
+            config.inputs.forEach(field => {
+                const [key, label] = field.split(':');
+                html += `<div class="input-group"><label>${label}(${key})</label><input type="number" class="input-val" data-key="${key}" oninput="${calcFunc}(this)"></div>`;
+            });
+            if (config.special === 'CylinderOpt' && calcFunc === 'calcRow') {
+                const rnd = Date.now() + Math.random();
+                html += `
+                    <div class="radio-group" style="margin-left:10px;">
+                        <label><input type="radio" name="cyl_opt_${rnd}" value="t" checked onchange="${calcFunc}(this)"> 肉厚(t)</label>
+                        <label><input type="radio" name="cyl_opt_${rnd}" value="ID" onchange="${calcFunc}(this)"> 内径(ID)</label>
+                    </div>
+                    <div class="input-group"><label>値</label><input type="number" class="input-val" data-key="OPT" oninput="${calcFunc}(this)"></div>
+                `;
+            }
+        }
+        inputsArea.innerHTML = html;
+        if(calcFunc === 'calcRow') calcRow(tr);
+        if(calcFunc === 'calcAreaRow') calcAreaRow(tr);
+    }
+
+    function getSvg(shape) {
+        let content = '';
+        const s = "#333", f = "none";
+        switch(shape) {
+            case 'RoundBar': content = `<circle cx="30" cy="45" r="20" fill="${f}" stroke="${s}"/><rect x="30" y="25" width="80" height="40" fill="${f}" stroke="${s}"/><text x="65" y="20" font-size="10">L</text><text x="5" y="80" font-size="10">D</text>`; break;
+            case 'Cube': content = `<rect x="20" y="35" width="60" height="40" fill="${f}" stroke="${s}"/><path d="M20 35 L40 15 M80 35 L100 15 M100 15 L100 55 L80 75" fill="${f}" stroke="${s}"/><path d="M40 15 L100 15" fill="${f}" stroke="${s}"/><text x="50" y="88" font-size="10">W</text><text x="105" y="45" font-size="10">T</text><text x="35" y="12" font-size="10">L</text>`; break;
+            case 'Cylinder': content = `<ellipse cx="30" cy="45" rx="10" ry="20" fill="${f}" stroke="${s}"/><path d="M30 25 L110 25 M30 65 L110 65" stroke="${s}"/><ellipse cx="110" cy="45" rx="10" ry="20" fill="${f}" stroke="${s}"/><path d="M110 30 v30" stroke="${s}" stroke-dasharray="2"/><text x="65" y="20" font-size="10">L</text><text x="115" y="80" font-size="10">OD</text>`; break;
+            case 'Head21': content = `<path d="M30 25 C 30 25, 30 75, 30 75" stroke="${s}" stroke-dasharray="2"/><path d="M30 25 L 45 25 C 95 25, 95 75, 45 75 L 30 75 Z" fill="${f}" stroke="${s}"/><line x1="30" y1="25" x2="30" y2="10" stroke="${s}"/><line x1="45" y1="25" x2="45" y2="10" stroke="${s}"/><text x="30" y="8" font-size="10">Sf</text><text x="90" y="50" font-size="10">OD</text>`; break;
+            case 'CapStd': content = `<path d="M30 20 L 50 20 C 100 20, 100 70, 50 70 L 30 70 Z" fill="${f}" stroke="${s}"/><line x1="30" y1="20" x2="30" y2="70" stroke="${s}" stroke-dasharray="2"/><text x="40" y="85" font-size="10">D</text><text x="90" y="45" font-size="10">E</text>`; break;
+            case 'Cone': content = `<ellipse cx="70" cy="20" rx="40" ry="10" fill="${f}" stroke="${s}"/><ellipse cx="70" cy="70" rx="20" ry="5" fill="${f}" stroke="${s}"/><line x1="30" y1="20" x2="50" y2="70" stroke="${s}"/><line x1="110" y1="20" x2="90" y2="70" stroke="${s}"/><text x="20" y="15" font-size="10">OD</text><text x="100" y="80" font-size="10">bD</text>`; break;
+            case 'Disc': content = `<ellipse cx="70" cy="45" rx="40" ry="15" fill="${f}" stroke="${s}"/><path d="M30 45 v10 a40 15 0 0 0 80 0 v-10" fill="${f}" stroke="${s}"/><text x="70" y="25" font-size="10">D</text><text x="115" y="50" font-size="10">t</text>`; break;
+            case 'Hemisphere': content = `<path d="M20 50 A 50 50 0 0 1 120 50" fill="${f}" stroke="${s}"/><ellipse cx="70" cy="50" rx="50" ry="10" fill="${f}" stroke="${s}" stroke-dasharray="2,2"/><path d="M20 50 A 50 10 0 0 0 120 50" fill="none" stroke="${s}"/><text x="70" y="20" font-size="10">D</text>`; break;
+            case 'Flange':
+            case 'FlangeStd':
+                content = `<circle cx="70" cy="45" r="35" fill="${f}" stroke="${s}"/><circle cx="70" cy="45" r="20" fill="${f}" stroke="${s}"/><circle cx="70" cy="25" r="2" fill="${s}"/><circle cx="70" cy="65" r="2" fill="${s}"/><circle cx="50" cy="45" r="2" fill="${s}"/><circle cx="90" cy="45" r="2" fill="${s}"/><text x="110" y="45" font-size="10">OD</text>`; break;
+            case 'Hex':
+                content = `<path d="M20 25 L40 25 L50 45 L40 65 L20 65 L10 45 Z" fill="${f}" stroke="${s}"/><path d="M40 25 L100 25 L110 45 L100 65 L40 65" fill="${f}" stroke="${s}"/><line x1="50" y1="45" x2="110" y2="45" stroke="${s}"/><path d="M100 25 L110 45 L100 65" fill="none" stroke="${s}" stroke-dasharray="2"/><text x="65" y="20" font-size="10">L</text><line x1="15" y1="25" x2="15" y2="65" stroke="${s}" stroke-width="0.5"/><text x="0" y="50" font-size="10">B</text>`; break;
+            case 'HoleyHex':
+                 content = `<path d="M20 25 L40 25 L50 45 L40 65 L20 65 L10 45 Z" fill="${f}" stroke="${s}"/><path d="M40 25 L100 25 L110 45 L100 65 L40 65" fill="${f}" stroke="${s}"/><line x1="50" y1="45" x2="110" y2="45" stroke="${s}"/><circle cx="30" cy="45" r="10" fill="${f}" stroke="${s}"/><text x="25" y="48" font-size="8">ID</text><text x="65" y="20" font-size="10">L</text><line x1="15" y1="25" x2="15" y2="65" stroke="${s}" stroke-width="0.5"/><text x="0" y="50" font-size="10">B</text>`; break;
+            default: content = `<text x="10" y="50" font-size="10">No Image</text>`;
+        }
+        return `<svg viewBox="0 0 140 90">${content}</svg>`;
+    }
+
+    // --- 計算ロジック (重量) ---
+    function calcRow(elem) {
+        const tr = elem.closest('tr');
+        if (!tr || !tr.classList.contains('row-calc')) { calcTotals(); return; }
+
+        const mat = tr.querySelector('.mat-select').value;
+        let density = MATERIALS[mat];
+        if (mat === 'Other') density = parseFloat(tr.querySelector('.density-input').value) || 0;
+
+        const shape = tr.querySelector('.shape-select').value;
+        const qty = parseFloat(tr.querySelector('.qty-input').value) || 0;
+        let vol = 0;
+        let weight = 0;
+        const PI = Math.PI;
+
+        try {
+            if (shape === 'CapStd') {
+                const size = tr.querySelector('.cap-size').value;
+                const sch = tr.querySelector('.cap-sch').value;
+                if (size && sch && CAP_THICKNESS[size] && CAP_THICKNESS[size][sch]) {
+                    const t = CAP_THICKNESS[size][sch];
+                    const D = CAP_DIMS[size].D;
+                    const E = CAP_DIMS[size].E;
+                    const V_out = (2/3) * PI * Math.pow(D/2, 2) * E;
+                    let h_in = E - t;
+                    let r_in = (D - 2*t)/2;
+                    if(h_in < 0) h_in = 0; if(r_in < 0) r_in = 0;
+                    const V_in = (2/3) * PI * Math.pow(r_in, 2) * h_in;
+                    vol = V_out - V_in;
+                    weight = vol * density / 1000000;
+                }
+            } else if (shape === 'FlangeStd') {
+                const size = tr.querySelector('.flg-size').value;
+                const type = tr.querySelector('.flg-type').value;
+                if (size && JIS_FLANGE_W[size]) {
+                    const baseWeight = JIS_FLANGE_W[size][type]; 
+                    const ratio = (mat === "Other") ? 1 : (density / 7.85); 
+                    weight = baseWeight * ratio;
+                }
+            } else {
+                const vals = {};
+                tr.querySelectorAll('.input-val').forEach(i => vals[i.dataset.key] = parseFloat(i.value) || 0);
+
+                if (shape === 'RoundBar') vol = PI * Math.pow(vals['D']/2, 2) * vals['L'];
+                else if (shape === 'Cube') vol = vals['W'] * vals['L'] * vals['T'];
+                else if (shape === 'Cylinder') {
+                    const optType = tr.querySelector('input[type="radio"]:checked').value;
+                    const optVal = vals['OPT'];
+                    const OD = vals['OD'];
+                    let ID = (optType === 't') ? (OD - 2 * optVal) : optVal;
+                    if(ID < 0) ID = 0;
+                    vol = (PI * Math.pow(OD/2, 2) - PI * Math.pow(ID/2, 2)) * vals['L'];
+                } else if (shape === 'Head21') {
+                    const OD = vals['OD'], t = vals['t'], Sf = vals['Sf'];
+                    const ID = OD - 2*t;
+                    const V_hemi_out = (PI * Math.pow(OD, 3)) / 24;
+                    const V_hemi_in = (PI * Math.pow(ID, 3)) / 24;
+                    vol = (V_hemi_out - V_hemi_in) + ((PI * Math.pow(OD/2, 2) - PI * Math.pow(ID/2, 2)) * Sf);
+                } else if (shape === 'Cone') {
+                    const r1 = vals['OD']/2, r2 = vals['bD']/2, h = vals['H'];
+                    const slant = Math.sqrt(Math.pow(r1-r2, 2) + Math.pow(h, 2));
+                    vol = PI * (r1 + r2) * slant * vals['t'];
+                } else if (shape === 'Flange') {
+                    vol = (PI * Math.pow(vals['OD']/2, 2) - PI * Math.pow(vals['ID']/2, 2)) * vals['t'];
+                } else if (shape === 'Hex') {
+                    const area = 0.866025 * Math.pow(vals['B'], 2);
+                    vol = area * vals['L'];
+                } else if (shape === 'HoleyHex') {
+                    const area = 0.866025 * Math.pow(vals['B'], 2);
+                    vol = (area * vals['L']) - (PI * Math.pow(vals['ID']/2, 2) * vals['L']);
+                }
+                weight = vol * density / 1000000;
+            }
+        } catch(e) { console.error(e); }
+
+        let totalWeight = weight * qty;
+        tr.querySelector('.weight-cell').textContent = Math.max(0, totalWeight).toFixed(2);
+        calcTotals();
+    }
+
+    // --- 計算ロジック (表面積) ---
+    function calcAreaRow(elem) {
+        const tr = elem.closest('tr');
+        if (!tr || !tr.classList.contains('row-area-calc')) return;
+
+        const shape = tr.querySelector('.shape-select').value;
+        const mode = tr.querySelector('input[type="radio"]:checked').value;
+        const qty = parseFloat(tr.querySelector('.qty-input').value) || 0;
+        const PI = Math.PI;
+
+        const vals = {};
+        tr.querySelectorAll('.input-val').forEach(i => vals[i.dataset.key] = parseFloat(i.value) || 0);
+
+        let area = 0;
+
+        try {
+            const t = vals['t'] || 0;
+            const OD = vals['OD'] || vals['D'] || 0;
+            const ID = Math.max(0, OD - 2*t);
+            const R = OD/2;
+            const r = ID/2;
+
+            if (shape === 'Cylinder') { 
+                const L = vals['L'];
+                const A_out = PI * OD * L;
+                const A_in = PI * ID * L;
+                if (mode === 'out') area = A_out;
+                else if (mode === 'in') area = A_in;
+                else { const A_ends = 2 * (PI * R*R - PI * r*r); area = A_out + A_in + A_ends; }
+            } 
+            else if (shape === 'Disc') { 
+                const A_face_out = PI * R * R;
+                const A_face_in  = PI * R * R; 
+                if (mode === 'out') area = A_face_out;
+                else if (mode === 'in') area = A_face_in; 
+                else { const A_side = PI * OD * t; area = (2 * A_face_out) + A_side; }
+            }
+            else if (shape === 'Cone') {
+                const bD = vals['bD'];
+                const H = vals['H'];
+                const S_out = Math.sqrt(Math.pow((OD - bD)/2, 2) + Math.pow(H, 2));
+                const A_out = PI * (OD/2 + bD/2) * S_out;
+                const topID = Math.max(0, OD - 2*t);
+                const btmID = Math.max(0, bD - 2*t);
+                const S_in = S_out; 
+                const A_in = PI * (topID/2 + btmID/2) * S_in;
+                if (mode === 'out') area = A_out;
+                else if (mode === 'in') area = A_in;
+                else {
+                    const A_top_rim = PI * (Math.pow(OD/2, 2) - Math.pow(topID/2, 2));
+                    const A_btm_rim = PI * (Math.pow(bD/2, 2) - Math.pow(btmID/2, 2));
+                    area = A_out + A_in + A_top_rim + A_btm_rim;
+                }
+            }
+            else if (shape === 'Hemisphere') { 
+                const A_out = 2 * PI * R * R;
+                const A_in  = 2 * PI * r * r;
+                if (mode === 'out') area = A_out;
+                else if (mode === 'in') area = A_in;
+                else { const A_rim = PI * (R*R - r*r); area = A_out + A_in + A_rim; }
+            }
+            else if (shape === 'Head21') { 
+                const Sf = vals['Sf'];
+                const calcHeadArea = (dia) => 1.09 * Math.pow(dia, 2); 
+                const A_dish_out = calcHeadArea(OD);
+                const A_sf_out = PI * OD * Sf;
+                const A_out = A_dish_out + A_sf_out;
+                const A_dish_in = calcHeadArea(ID);
+                const A_sf_in = PI * ID * Sf;
+                const A_in = A_dish_in + A_sf_in;
+                if (mode === 'out') area = A_out;
+                else if (mode === 'in') area = A_in;
+                else { const A_rim = PI * (R*R - r*r); area = A_out + A_in + A_rim; }
+            }
+        } catch(e) { console.error(e); }
+
+        const areaM2 = (area / 1000000) * qty;
+        tr.querySelector('.area-cell').textContent = Math.max(0, areaM2).toFixed(3);
+        calcTotals();
+    }
+
+
+    // --- ユーティリティ ---
+
+    function onMatChange(select) {
+        const tr = select.closest('tr');
+        if(select.value === 'Other') tr.querySelector('.density-input').style.display = 'block';
+        else tr.querySelector('.density-input').style.display = 'none';
+        calcRow(select);
+    }
+    
+    function updateCapSch(select) {
+        const tr = select.closest('tr');
+        const size = select.value;
+        const schSelect = tr.querySelector('.cap-sch');
+        schSelect.innerHTML = '<option value="">-</option>';
+        if (CAP_THICKNESS[size]) {
+            Object.keys(CAP_THICKNESS[size]).forEach(sch => schSelect.innerHTML += `<option value="${sch}">${sch}</option>`);
+        }
+        calcRow(select);
+    }
+
+    // データ復元ヘルパー
+    function restoreCustomData(tr, type, data) {
+        if(type === 'calc') {
+            tr.querySelector('.mat-select').value = data.mat;
+            onMatChange(tr.querySelector('.mat-select'));
+            if(data.den) tr.querySelector('.density-input').value = data.den;
+            tr.querySelector('.shape-select').value = data.shape;
+            renderShapeInputs(tr.querySelector('.shape-select'));
+            
+            const inputsArea = tr.querySelector('.inputs-container');
+            if (data.shape === 'CapStd') {
+                const selSize = inputsArea.querySelector('.cap-size');
+                const selSch = inputsArea.querySelector('.cap-sch');
+                if(selSize) selSize.value = data.vals.capSize || '';
+                if(selSize) selSize.dispatchEvent(new Event('change'));
+                if(selSch) selSch.value = data.vals.capSch || '';
+            } else if (data.shape === 'FlangeStd') {
+                const selSize = inputsArea.querySelector('.flg-size');
+                const selType = inputsArea.querySelector('.flg-type');
+                if(selSize) selSize.value = data.vals.flgSize || '';
+                if(selType) selType.value = data.vals.flgType || '';
+            } else {
+                const inputs = tr.querySelectorAll('.input-val');
+                inputs.forEach(inp => { if(data.vals && data.vals[inp.dataset.key] !== undefined) inp.value = data.vals[inp.dataset.key]; });
+                const radios = tr.querySelectorAll('input[type="radio"]');
+                radios.forEach(r => { if(r.value === data.opt) r.checked = true; });
+            }
+            tr.querySelector('.qty-input').value = data.qty;
+            calcRow(tr.querySelector('.shape-select'));
+        } else if (type === 'note') {
+            tr.querySelector('.note-input').value = data.text;
+        }
+    }
+
+    // 規格材計算ロジック
+    function addStandardRow(data=null) {
+        const tbody = document.querySelector('#table-standard tbody');
+        const tr = document.createElement('tr');
+        // 材料セレクトはSTD_MATERIALSのみ
+        const matOpts = STD_MATERIALS.map(m => `<option value="${m}">${m}</option>`).join('');
+        
+        tr.innerHTML = `
+            <td class="no-print"><button class="btn-del" onclick="removeRow(this)">削除</button></td>
+            <td><select class="st-mat" onchange="updateStdTypes(this)">${matOpts}</select></td>
+            <td><select class="st-type" onchange="updateStdSizes(this)"></select></td>
+            <td><select class="st-size" onchange="calcStdRow(this)"></select></td>
+            <td class="st-unit-w">-</td>
+            <td><input type="number" class="st-len" value="1000" oninput="calcStdRow(this)"></td>
+            <td class="st-weight" style="text-align:right">0.00</td>
+        `;
+        tbody.appendChild(tr);
+        
+        const matSelect = tr.querySelector('.st-mat');
+        if(data) {
+            matSelect.value = data.mat;
+            updateStdTypes(matSelect);
+            tr.querySelector('.st-type').value = data.type;
+            updateStdSizes(tr.querySelector('.st-type'));
+            
+            const sizeSelect = tr.querySelector('.st-size');
+            // 名前で検索して値をセット（単重は変わる可能性があるため名前照合推奨）
+            for(let opt of sizeSelect.options) {
+                if(opt.dataset.sizeName === data.sizeName) {
+                    sizeSelect.value = opt.value;
+                    break;
+                }
+            }
+            tr.querySelector('.st-len').value = data.len;
+        } else {
+            updateStdTypes(matSelect);
+        }
+        calcStdRow(matSelect);
+        calcTotals();
+    }
+
+    function updateStdTypes(matSelect) {
+        const tr = matSelect.closest('tr');
+        const mat = matSelect.value;
+        const typeSelect = tr.querySelector('.st-type');
+        typeSelect.innerHTML = '';
+        
+        if (STD_DB[mat]) {
+            Object.keys(STD_DB[mat]).forEach(typeKey => {
+                const opt = document.createElement('option');
+                opt.value = typeKey;
+                opt.textContent = STD_DB[mat][typeKey].label;
+                typeSelect.appendChild(opt);
+            });
+        }
+        updateStdSizes(typeSelect);
+    }
+
+    function updateStdSizes(typeSelect) {
+        const tr = typeSelect.closest('tr');
+        const mat = tr.querySelector('.st-mat').value;
+        const typeKey = typeSelect.value;
+        const sizeSelect = tr.querySelector('.st-size');
+        sizeSelect.innerHTML = '';
+        
+        if (STD_DB[mat] && STD_DB[mat][typeKey]) {
+            const sizes = STD_DB[mat][typeKey].sizes;
+            for (const [sizeName, weight] of Object.entries(sizes)) {
+                const opt = document.createElement('option');
+                opt.value = weight;
+                opt.textContent = sizeName;
+                opt.dataset.sizeName = sizeName;
+                sizeSelect.appendChild(opt);
+            }
+        }
+        calcStdRow(typeSelect);
+    }
+
+    function calcStdRow(elem) {
+        const tr = elem.closest('tr');
+        const sizeSelect = tr.querySelector('.st-size');
+        const baseUnitWeight = parseFloat(sizeSelect.value) || 0;
+        const len = parseFloat(tr.querySelector('.st-len').value) || 0;
+        
+        // 単位の取得
+        const mat = tr.querySelector('.st-mat').value;
+        const typeKey = tr.querySelector('.st-type').value;
+        let unit = "";
+        if(STD_DB[mat] && STD_DB[mat][typeKey]) {
+            unit = STD_DB[mat][typeKey].unit;
+        }
+
+        let weight = 0;
+        if (unit === 'kg/m') {
+            weight = baseUnitWeight * (len/1000);
+        } else {
+            weight = baseUnitWeight * len; // 枚数
+        }
+        
+        tr.querySelector('.st-unit-w').textContent = baseUnitWeight.toFixed(2) + ` (${unit})`;
+        tr.querySelector('.st-weight').textContent = weight.toFixed(2);
+        calcTotals();
+    }
+
+    // 集計
+    function calcTotals() {
+        let customTotal = 0, subTotal = 0;
+        document.querySelectorAll('#table-custom tbody tr').forEach(row => {
+            if (row.classList.contains('row-calc')) {
+                const w = parseFloat(row.querySelector('.weight-cell').textContent) || 0;
+                customTotal += w; subTotal += w;
+            } else if (row.classList.contains('row-subtotal')) {
+                row.querySelector('.subtotal-cell').textContent = subTotal.toFixed(2);
+                subTotal = 0;
+            }
+        });
+        document.getElementById('grand-total-custom').textContent = customTotal.toFixed(2);
+
+        let stdTotal = 0;
+        document.querySelectorAll('#table-standard tbody tr').forEach(row => {
+            stdTotal += parseFloat(row.querySelector('.st-weight').textContent) || 0;
+        });
+        document.getElementById('grand-total-standard').textContent = stdTotal.toFixed(2);
+        
+        let areaTotal = 0;
+        document.querySelectorAll('#table-area tbody tr').forEach(row => {
+            if(row.classList.contains('row-area-calc')) {
+                areaTotal += parseFloat(row.querySelector('.area-cell').textContent) || 0;
+            }
+        });
+        document.getElementById('grand-total-area').textContent = areaTotal.toFixed(3);
+    }
+
+    // 保存・読込
+    function saveToJSON() {
+        const data = { custom: [], standard: [], area: [] };
+        
+        // Custom
+        document.querySelectorAll('#table-custom tbody tr').forEach(row => {
+            if(row.classList.contains('row-calc')) {
+                const vals = {};
+                row.querySelectorAll('.input-val').forEach(i => vals[i.dataset.key] = i.value);
+                const optRadio = row.querySelector('input[type="radio"]:checked');
+                const capSize = row.querySelector('.cap-size');
+                const capSch = row.querySelector('.cap-sch');
+                const flgSize = row.querySelector('.flg-size');
+                const flgType = row.querySelector('.flg-type');
+                
+                if(capSize) vals.capSize = capSize.value;
+                if(capSch) vals.capSch = capSch.value;
+                if(flgSize) vals.flgSize = flgSize.value;
+                if(flgType) vals.flgType = flgType.value;
+
+                data.custom.push({
+                    type: 'calc', mat: row.querySelector('.mat-select').value,
+                    den: row.querySelector('.density-input').value, shape: row.querySelector('.shape-select').value,
+                    vals: vals, opt: optRadio ? optRadio.value : null, qty: row.querySelector('.qty-input').value
+                });
+            } else if (row.classList.contains('row-note')) {
+                data.custom.push({ type: 'note', text: row.querySelector('.note-input').value });
+            } else if (row.classList.contains('row-subtotal')) data.custom.push({ type: 'subtotal' });
+        });
+
+        // Standard
+        document.querySelectorAll('#table-standard tbody tr').forEach(row => {
+            const sizeOpt = row.querySelector('.st-size option:checked');
+            data.standard.push({
+                mat: row.querySelector('.st-mat').value, type: row.querySelector('.st-type').value,
+                sizeName: sizeOpt ? sizeOpt.dataset.sizeName : '', len: row.querySelector('.st-len').value
+            });
+        });
+        
+        // Area
+        document.querySelectorAll('#table-area tbody tr').forEach(row => {
+            if(row.classList.contains('row-area-calc')) {
+                const vals = {};
+                row.querySelectorAll('.input-val').forEach(i => vals[i.dataset.key] = i.value);
+                const mode = row.querySelector('input[type="radio"]:checked').value;
+                data.area.push({
+                    type: 'calc', shape: row.querySelector('.shape-select').value,
+                    mode: mode, vals: vals, qty: row.querySelector('.qty-input').value
+                });
+            } else if (row.classList.contains('row-note')) {
+                data.area.push({ type: 'note', text: row.querySelector('.note-input').value });
+            }
+        });
+
+        const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'calc_data_' + new Date().toISOString().slice(0,10) + '.json';
+        a.click();
+    }
+
+    function loadFromFile(input) {
+        const file = input.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const data = JSON.parse(e.target.result);
+                document.querySelector('#table-custom tbody').innerHTML = '';
+                document.querySelector('#table-standard tbody').innerHTML = '';
+                document.querySelector('#table-area tbody').innerHTML = '';
+
+                if(data.custom) data.custom.forEach(item => addCustomRow(item.type, item));
+                if(data.standard) data.standard.forEach(item => addStandardRow(item));
+                if(data.area) data.area.forEach(item => {
+                    if(item.type === 'calc') addAreaRow(item);
+                    else addAreaNoteRow(item);
+                });
+                alert('読み込み完了');
+            } catch(err) { console.error(err); alert('ファイル読み込みエラー'); }
+        };
+        reader.readAsText(file);
+        input.value = '';
+    }
+
+    addCustomRow('calc');
+</script>
+</body>
+</html>
